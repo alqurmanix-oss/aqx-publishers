@@ -19,7 +19,43 @@ function layout(title,desc){root.innerHTML='<div class="layout"><aside class="si
 function noSession(){root.innerHTML='<section class="panel login-needed"><div class="logo" style="margin:auto">AQX</div><h1>يلزم تسجيل الدخول بحساب AQX الموحد</h1><p>لم نعثر على جلسة خدمة AQX صالحة في هذا المتصفح. سجّل الدخول أولًا ثم افتح بوابة الناشر مرة أخرى.</p><a class="btn" href="'+LOGIN+'">الانتقال إلى تسجيل الدخول</a></section>'}
 function table(headers,rows){if(!rows.length)return '<div class="empty">لا توجد سجلات لعرضها حتى الآن.</div>';return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>'}
 async function overview(){return api("/v1/overview")}
-async function start(){layout("بدء حساب الناشر","أنشئ ملف الناشر المرتبط بحساب AQX الموحد.");$("#content").innerHTML='<div class="notice">هذه دورة ناشر فردية. لا يتم إنشاء حساب منفصل ولا كلمة مرور جديدة؛ الهوية من حساب AQX الموحد.</div>'+form(field("اسم العرض","display_name","text","اسم الناشر")+field("البريد للتواصل","contact_email","email","name@example.com",false)+field("الدولة (رمز ISO من حرفين)","country_code","text","EG",false,'maxlength="2"')+"<div class=\"field\"><label>نوع الحساب</label><input value=\"فردي\" disabled></div>","إنشاء حساب الناشر");$("#form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{const r=await api("/v1/account","POST",{display_name:f.get("display_name"),account_kind:"individual",contact_email:f.get("contact_email"),country_code:(f.get("country_code")||"").toUpperCase()});location.href="./dashboard.html"}catch(x){msg(statusError(x.message),"error")}}}
+async function start(){
+  layout("تفعيل حساب الناشر","ابدأ رحلتك في شبكة ناشري AQX.");
+  const host=$("#content");
+  host.innerHTML='<section class="panel" style="max-width:760px;margin:20px auto;padding:30px;border:1px solid #e9e2f4;border-radius:22px;background:linear-gradient(135deg,#fff 0%,#faf7ff 100%);box-shadow:0 14px 40px #35215b12;text-align:center"><div class="logo" style="margin:0 auto 18px;width:64px;height:64px;display:grid;place-items:center;border-radius:20px;background:linear-gradient(135deg,#7657ad,#8ac8e8);color:#fff;font-weight:900;font-size:22px">AQX</div><div class="eyebrow">AQX PUBLISHERS NETWORK</div><h2 style="font-size:26px;margin:10px 0;color:#302744">مرحبًا بك في شبكة ناشري AQX! 🚀</h2><p style="line-height:2;color:#665d76;max-width:620px;margin:0 auto 18px">من خلال حساب الناشر ستتمكن من إدارة مواقعك ومدوناتك ومنصاتك، ومتابعة الأداء والإحصائيات، وإعداد الوحدات الإعلانية والتكاملات، ومتابعة الأرباح والتسويات من مكان واحد.</p><div class="notice" style="text-align:right;line-height:1.9"><b>ماذا يحدث عند التأكيد؟</b><br>سيتم فتح حساب ناشر مرتبط بحساب AQX الموحد، وإنشاء معرّف ناشر خاص بك، ثم تفعيل مساحة إدارة الناشر وإرسال إشعار تأكيد إلى حسابك.</div><div class="actions" style="justify-content:center;margin-top:22px"><button id="activate-publisher" class="btn" type="button" style="min-width:240px">تأكيد تفعيل حساب ناشر</button></div><div id="activation-message" class="message" role="status" aria-live="polite"></div></section>';
+  const button=$("#activate-publisher");
+  button.onclick=async()=>{
+    const session=token();
+    if(!session){noSession();return}
+    button.disabled=true;
+    button.textContent="جارٍ تفعيل حساب الناشر…";
+    const status=$("#activation-message");
+    status.className="message";
+    status.textContent="يتم إنشاء الحساب وربط الإشعارات وقنوات التأكيد.";
+    try{
+      const response=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-publisher-onboarding",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","x-aqx-service-session":session},
+        body:JSON.stringify({action:"activate"}),
+        cache:"no-store"
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||result.success!==true)throw Error(result.error||"PUBLISHER_ACTIVATION_FAILED");
+      const account=result.account||{};
+      const delivery=result.delivery||{};
+      status.className="message success";
+      status.innerHTML="تم تفعيل حساب الناشر بنجاح 🎉<br>معرّف الناشر: <b dir=\"ltr\">"+esc(account.id||"—")+"</b><br>الإشعار المركزي: "+(delivery.central_notification?"تم إنشاؤه":"قيد المعالجة")+" · البريد: "+esc(delivery.email||"قيد المعالجة")+" · تيليجرام: "+esc(delivery.telegram||"قيد المعالجة");
+      button.textContent="فتح لوحة الناشر";
+      button.disabled=false;
+      button.onclick=()=>location.href="./dashboard.html";
+    }catch(error){
+      status.className="message error";
+      status.textContent=statusError(error.message);
+      button.disabled=false;
+      button.textContent="إعادة المحاولة";
+    }
+  };
+}
 function statusError(e){return ({NO_AQX_SESSION:"جلسة AQX غير موجودة. سجّل الدخول أولًا.",PUBLISHER_ACCOUNT_REQUIRED:"لم يتم إنشاء حساب الناشر بعد.",AQX_SESSION_INVALID_OR_EXPIRED:"انتهت جلسة AQX أو لم تعد صالحة.",PUBLISHER_ACCOUNT_RESTRICTED:"حساب الناشر موقوف أو مغلق. راجع المراجعات أو الدعم.",PROPERTY_NOT_APPROVED_AND_VERIFIED:"يجب اعتماد المنصة والتحقق من ملكيتها أولًا.",SERVER_API_ONLY_UNTIL_CLIENT_SDK_SECURITY_READY:"المتاح حاليًا هو تكامل Server API فقط.",DEFAULT_PAYOUT_PROFILE_ALREADY_EXISTS:"يوجد بالفعل ملف سحب افتراضي.",INSUFFICIENT_AVAILABLE_BALANCE:"الرصيد المتاح لا يكفي لطلب السحب."}[e]||e)}
 async function dashboard(){let d;try{d=await overview()}catch(e){if(e.message==="PUBLISHER_ACCOUNT_REQUIRED"){location.replace("./start.html");return}throw e}const a=d.account,m=d.metrics||[],sum=k=>m.reduce((n,x)=>n+Number(x[k]||0),0),balance=(d.earnings_ledger||[]).reduce((n,x)=>n+(x.entry_status==="available"?Number(x.amount||0):0),0);$("#content").innerHTML='<div class="stats"><div class="stat"><small>المنصات المسجلة</small><strong>'+d.properties.length+'</strong></div><div class="stat"><small>الوحدات الإعلانية</small><strong>'+d.ad_units.length+'</strong></div><div class="stat"><small>مرات الظهور</small><strong>'+sum("impressions").toLocaleString()+'</strong></div><div class="stat"><small>الرصيد المتاح</small><strong>'+money(balance)+'</strong></div></div><section class="panel"><h2>حالة حساب الناشر</h2><p>معرّف الناشر: <b dir="ltr">'+esc(a.id)+'</b></p><p>حالة الحساب: '+badge(a.status)+'　 التحقق: '+badge(a.verification_status)+'</p><p class="muted">نسبة الناشر في التسويات المعتمدة: 80% من صافي المبالغ المحصلة. العملة المحاسبية USD.</p><div class="actions"><a class="btn" href="./property-add.html">إضافة منصة جديدة</a><a class="btn secondary" href="./payouts.html">إدارة السحب</a></div></section><div class="grid2"><section class="panel"><h2>آخر المنصات</h2>'+table(["المنصة","الحالة","الملكية"],d.properties.slice(0,5).map(p=>'<tr><td>'+esc(p.property_name)+'</td><td>'+badge(p.status)+'</td><td>'+badge(p.ownership_verification_status)+'</td></tr>'))+'</section><section class="panel"><h2>آخر المراجعات</h2>'+table(["النوع","القرار","التاريخ"],(d.reviews||[]).slice(0,5).map(x=>'<tr><td>'+esc(x.review_type)+'</td><td>'+badge(x.decision)+'</td><td>'+date(x.created_at)+'</td></tr>'))+'</section></div>'}
 async function account(){const d=await api("/v1/account");const a=d.account;$("#content").innerHTML=form(field("اسم العرض","display_name","text",a.display_name)+field("الاسم القانوني","legal_name","text",a.legal_name||"",false)+field("بريد التواصل","contact_email","email",a.contact_email||"",false)+field("رمز الدولة","country_code","text",a.country_code||"EG",false,'maxlength="2"')+'<div class="notice">معرّف AQX User لا يمكن تغييره من هذه الصفحة. بيانات الهوية الأساسية تظل ضمن الحساب الموحد.</div>',"حفظ التعديلات");$("#display_name").value=a.display_name||"";$("#legal_name").value=a.legal_name||"";$("#contact_email").value=a.contact_email||"";$("#country_code").value=a.country_code||"";$("#form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/v1/account/update","POST",{display_name:f.get("display_name"),legal_name:f.get("legal_name"),contact_email:f.get("contact_email"),country_code:(f.get("country_code")||"").toUpperCase()});msg("تم حفظ بيانات الحساب.","success")}catch(x){msg(statusError(x.message),"error")}}}
