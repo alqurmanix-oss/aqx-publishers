@@ -5,7 +5,7 @@ const root=document.getElementById("app");
 const page=document.body.dataset.page||"dashboard";
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const token=()=>localStorage.getItem("aqx_session_token")||sessionStorage.getItem("aqx_session_token")||"";
+const token=()=>{const hash=new URLSearchParams(location.hash.replace(/^#/,""));const handoff=hash.get("service_session_token")||hash.get("aqx_service_session");if(handoff){sessionStorage.setItem("aqx_service_session_token",handoff);history.replaceState(null,"",location.pathname+location.search)}return sessionStorage.getItem("aqx_service_session_token")||sessionStorage.getItem("aqx_session_token")||localStorage.getItem("aqx_service_session_token")||localStorage.getItem("aqx_session_token")||"";};
 const money=v=>Number(v||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" USD";
 const date=v=>v?new Date(v).toLocaleDateString("ar-EG"):"—";
 const statusLabel=s=>({pending:"قيد الانتظار",under_review:"قيد المراجعة",active:"نشط",rejected:"مرفوض",suspended:"موقوف",closed:"مغلق",verified:"تم التحقق",unverified:"غير موثق",failed:"فشل التحقق",draft:"مسودة",pending_review:"بانتظار المراجعة",paused:"متوقف",archived:"مؤرشف",approved:"معتمد",requested:"تم الطلب",processing:"قيد المعالجة",paid:"مدفوع",cancelled:"ملغي",disabled:"معطل",revoked:"ملغي"}[s]||s||"—");
